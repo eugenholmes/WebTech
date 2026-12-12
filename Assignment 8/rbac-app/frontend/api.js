@@ -1,6 +1,6 @@
 const { useState, useEffect, useCallback, useRef } = React;
 
-const API_BASE = "http://localhost:3001/api/v1";
+const API_BASE = "https://webtech-uwlw.onrender.com/api/v1";
 // Làm Frontend trước với mock server của giảng viên:
 // const API_BASE = "<MOCK_URL>/good/api/v1";
 
