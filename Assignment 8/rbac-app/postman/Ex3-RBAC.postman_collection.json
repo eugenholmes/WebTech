@@ -1,0 +1,1965 @@
+{
+  "info": {
+    "name": "Ex3 RBAC — Official T01–T24",
+    "description": "24 ca kiểm thử bắt buộc T01–T24.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "protocolProfileBehavior": {
+    "followRedirect": false,
+    "followAllRedirects": false
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const baseUrl = pm.variables.get(\"baseUrl\");",
+          "if (!/^https?:\\/\\/(?:127\\.0\\.0\\.1|localhost|\\[::1\\])(?::\\d+)?\\/api\\/v1$/.test(baseUrl || \"\")) {",
+          "  console.error(\"Use a loopback demo API baseUrl ending in /api/v1 (no trailing slash).\");",
+          "  pm.execution.setNextRequest(null);",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3001/api/v1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00. Setup (Login 4 roles & Load IDs)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const actor = /^Login as (admin|manager|auditor|member)$/.exec(pm.info.requestName)?.[1];",
+              "if (actor) {",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  let token;",
+              "  try { token = pm.response.json(); } catch (_) { /* Report invalid JSON via the token assertion. */ }",
+              "  const valid = pm.response?.code === 200 && token?.tokenType === \"Bearer\" &&",
+              "    typeof token.accessToken === \"string\" && token.accessToken.trim().length > 0 &&",
+              "    Number.isInteger(token.expiresIn) && token.expiresIn > 0;",
+              "  pm.test(\"Usable bearer token\", () => pm.expect(valid).to.equal(true));",
+              "  if (valid) {",
+              "    pm.variables.set(actor + \"Token\", token.accessToken);",
+              "    if (actor === \"manager\") pm.variables.set(\"_rbacManagerEmail\", JSON.parse(pm.request.body.raw).email.trim().toLowerCase());",
+              "  }",
+              "  else pm.execution.setNextRequest(null);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Login as admin",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grantType\": \"password\",\n  \"email\": \"Teacher.admin@hust.edu.vn\",\n  \"password\": \"Teacher#2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "tokens"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login as manager",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grantType\": \"password\",\n  \"email\": \"Teacher.manager@hust.edu.vn\",\n  \"password\": \"Teacher#2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "tokens"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login as auditor",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grantType\": \"password\",\n  \"email\": \"Teacher.auditor@hust.edu.vn\",\n  \"password\": \"Teacher#2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "tokens"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login as member",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grantType\": \"password\",\n  \"email\": \"Teacher.member@hust.edu.vn\",\n  \"password\": \"Teacher#2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "tokens"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Load system and custom role IDs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const codes = { admin: \"super-admin\", manager: \"user-manager\", auditor: \"auditor\", member: \"member\" };",
+                  "let roles = [];",
+                  "try {",
+                  "  const body = pm.response.json();",
+                  "  if (Array.isArray(body.data)) roles = body.data;",
+                  "} catch (_) { /* Report invalid JSON via the role assertions. */ }",
+                  "const system = Object.entries(codes).map(([actor, code]) => [actor, roles.find(role => role?.code === code && role.isSystem === true)]);",
+                  "const custom = roles.find(role => role?.code === \"tester\" && role.isSystem === false && role.userCount > 0);",
+                  "const validId = role => typeof role?.id === \"string\" && /^[0-9a-f]{24}$/i.test(role.id);",
+                  "const systemValid = system.every(([, role]) => validId(role));",
+                  "const customValid = validId(custom);",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Four system roles present\", () => pm.expect(systemValid).to.equal(true));",
+                  "pm.test(\"The tester custom role is assigned\", () => pm.expect(customValid).to.equal(true));",
+                  "if (pm.response?.code !== 200 || !systemValid || !customValid) {",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "  system.forEach(([actor, role]) => pm.variables.set(actor + \"RoleId\", role.id));",
+                  "  pm.variables.set(\"customRoleId\", custom.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/roles?limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "roles"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Load and verify the manager account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let user;",
+                  "try { user = pm.response.json(); } catch (_) { /* Report invalid JSON via the account assertion. */ }",
+                  "const email = pm.variables.get(\"_rbacManagerEmail\");",
+                  "const valid = typeof user?.id === \"string\" && /^[0-9a-f]{24}$/i.test(user.id) &&",
+                  "  user.email === email && user.status === \"active\" && Array.isArray(user.roles) &&",
+                  "  user.roles.length === 1 && user.roles[0]?.code === \"user-manager\" &&",
+                  "  user.roles[0]?.id === pm.variables.get(\"managerRoleId\");",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Active test account with only user-manager\", () => pm.expect(valid).to.equal(true));",
+                  "if (pm.response?.code === 200 && valid) pm.variables.set(\"managerId\", user.id);",
+                  "else pm.execution.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01. Mandatory Tests (T01-T24)",
+      "item": [
+        {
+          "name": "T01 — List users without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test(\"Error UNAUTHENTICATED\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"UNAUTHENTICATED\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T02 — Member cannot list users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test(\"Error FORBIDDEN\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"FORBIDDEN\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T03 — Auditor gets page 2 with limit 3 ordered by fullName",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page 2, limit 3, at most 3 users\", () => {",
+                  "  const { data, meta } = pm.response.json();",
+                  "  pm.expect(meta.page).to.equal(2);",
+                  "  pm.expect(meta.limit).to.equal(3);",
+                  "  pm.expect(data.length).to.be.at.most(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?page=2&limit=3&sort=fullName",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2"
+                },
+                {
+                  "key": "limit",
+                  "value": "3"
+                },
+                {
+                  "key": "sort",
+                  "value": "fullName"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "T04 — Auditor filters active users for Nguyen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Every result matches both filters\", function () {",
+                  "  const users = pm.response.json().data;",
+                  "  pm.expect(users).to.be.an(\"array\");",
+                  "  users.forEach(function (user) {",
+                  "    pm.expect(user.status).to.equal(\"active\");",
+                  "    pm.expect(/nguyen/i.test(user.fullName) || /nguyen/i.test(user.email)).to.equal(true);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?q=nguyen&status=active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "nguyen"
+                },
+                {
+                  "key": "status",
+                  "value": "active"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "T05 — Auditor gets a validation error for limit 500",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Error INVALID_QUERY_PARAMETER (limit)\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"INVALID_QUERY_PARAMETER\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(body.error.details).to.be.an(\"array\");",
+                  "  const match = body.error.details.find(function (entry) { return entry.field === \"limit\" && entry.issue === \"OUT_OF_RANGE\"; });",
+                  "  pm.expect(match, \"Expected error detail for limit\").to.be.an(\"object\");",
+                  "  pm.expect(match.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?limit=500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "500"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "T06 — Manager creates a user",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const guid = pm.variables.replaceIn(\"{{$guid}}\");",
+                  "const runId = guid.replace(/-/g, \"\");",
+                  "pm.variables.set(\"_rbacRunId\", runId);",
+                  "pm.variables.set(\"_rbacTargetEmail\", \"ex3-target-\" + runId + \"@rbac.example\");",
+                  "pm.variables.set(\"_rbacFixturePassword\", \"Ex3!\" + guid);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Location identifies the users endpoint\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/api/v1/users/\");",
+                  "});",
+                  "pm.test(\"No passwordHash in response\", () => pm.expect(pm.response.json()).not.to.have.property(\"passwordHash\"));",
+                  "if (pm.response?.code === 201) pm.variables.set(\"_rbacTargetId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{_rbacTargetEmail}}\",\n  \"fullName\": \"Nguyen Van Test\",\n  \"password\": \"{{_rbacFixturePassword}}\",\n  \"phone\": \"+84901234567\",\n  \"roleIds\": [\n    \"{{memberRoleId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T07 — Manager cannot create a duplicate email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Error EMAIL_ALREADY_EXISTS\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"EMAIL_ALREADY_EXISTS\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{_rbacTargetEmail}}\",\n  \"fullName\": \"Ex3 Duplicate Email {{_rbacRunId}}\",\n  \"password\": \"{{_rbacFixturePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T08 — Manager cannot create a user with password 123",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Error VALIDATION_ERROR (password WEAK_PASSWORD)\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"VALIDATION_ERROR\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(body.error.details).to.be.an(\"array\");",
+                  "  const match = body.error.details.find(function (entry) { return entry.field === \"password\" && entry.issue === \"WEAK_PASSWORD\"; });",
+                  "  pm.expect(match, \"Expected error detail for password\").to.be.an(\"object\");",
+                  "  pm.expect(match.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ex3-weak-{{_rbacRunId}}@rbac.example\",\n  \"fullName\": \"Ex3 Weak Password\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T09 — Manager cannot create a user with super-admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test(\"Error PRIVILEGE_ESCALATION\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"PRIVILEGE_ESCALATION\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ex3-role-limit-{{_rbacRunId}}@rbac.example\",\n  \"fullName\": \"Ex3 Role Limit\",\n  \"password\": \"{{_rbacFixturePassword}}\",\n  \"roleIds\": [\n    \"{{adminRoleId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T10 — Manager patches only the phone",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Phone changes and fullName is unchanged\", () => {",
+                  "  const user = pm.response.json();",
+                  "  pm.expect(user.phone).to.equal(\"+84911222333\");",
+                  "  pm.expect(user.fullName).to.equal(\"Nguyen Van Test\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+84911222333\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/{{_rbacTargetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{_rbacTargetId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T11 — Manager cannot patch the roles field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Error VALIDATION_ERROR (roles FIELD_NOT_ALLOWED)\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"VALIDATION_ERROR\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(body.error.details).to.be.an(\"array\");",
+                  "  const match = body.error.details.find(function (entry) { return entry.field === \"roles\" && entry.issue === \"FIELD_NOT_ALLOWED\"; });",
+                  "  pm.expect(match, \"Expected error detail for roles\").to.be.an(\"object\");",
+                  "  pm.expect(match.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roles\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/{{_rbacTargetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{_rbacTargetId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T12 — User-manager cannot lock their own account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test(\"Error SELF_ACTION_FORBIDDEN\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"SELF_ACTION_FORBIDDEN\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"locked\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/{{managerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{managerId}}"
+              ]
+            },
+            "description": "The managerToken and managerId must belong to the same disposable user-manager."
+          }
+        },
+        {
+          "name": "T13 — Assign auditor twice without a duplicate",
+          "item": [
+            {
+              "name": "1. Assign auditor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 204\", function () {",
+                      "  pm.response.to.have.status(204);",
+                      "});",
+                      "",
+                      "pm.test(\"No response body\", function () {",
+                      "  pm.expect(pm.response.text()).to.equal(\"\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{_rbacTargetId}}/roles/{{auditorRoleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{_rbacTargetId}}",
+                    "roles",
+                    "{{auditorRoleId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. Repeat the identical assignment",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 204\", function () {",
+                      "  pm.response.to.have.status(204);",
+                      "});",
+                      "",
+                      "pm.test(\"No response body\", function () {",
+                      "  pm.expect(pm.response.text()).to.equal(\"\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{_rbacTargetId}}/roles/{{auditorRoleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{_rbacTargetId}}",
+                    "roles",
+                    "{{auditorRoleId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "3. Verify exactly one auditor role",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test(\"Member is preserved and auditor occurs exactly once\", function () {",
+                      "  const roles = pm.response.json().data;",
+                      "  pm.expect(roles).to.be.an(\"array\");",
+                      "  const auditors = roles.filter(function (role) { return role.code === \"auditor\"; });",
+                      "  pm.expect(auditors).to.have.lengthOf(1);",
+                      "  pm.expect(auditors[0].id).to.equal(pm.variables.get(\"auditorRoleId\"));",
+                      "  pm.expect(roles.map(function (role) { return role.code; }).sort()).to.eql([\"auditor\", \"member\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{_rbacTargetId}}/roles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{_rbacTargetId}}",
+                    "roles"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "T14 — Manager cannot assign super-admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test(\"Error PRIVILEGE_ESCALATION\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"PRIVILEGE_ESCALATION\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{_rbacTargetId}}/roles/{{adminRoleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{_rbacTargetId}}",
+                "roles",
+                "{{adminRoleId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T15 — Revoke user-manager and verify their original token is denied",
+          "item": [
+            {
+              "name": "1. Super-admin revokes user-manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 204\", function () {",
+                      "  pm.response.to.have.status(204);",
+                      "});",
+                      "",
+                      "pm.test(\"No response body\", function () {",
+                      "  pm.expect(pm.response.text()).to.equal(\"\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{managerId}}/roles/{{managerRoleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{managerId}}",
+                    "roles",
+                    "{{managerRoleId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. The same token immediately loses access",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 403\", function () {",
+                      "  pm.response.to.have.status(403);",
+                      "});",
+                      "",
+                      "pm.test(\"Error FORBIDDEN\", function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body).to.have.property(\"error\");",
+                      "  pm.expect(body.error.code).to.equal(\"FORBIDDEN\");",
+                      "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{managerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ]
+                },
+                "description": "Uses the exact token from before the revocation; no re-login or delay."
+              }
+            },
+            {
+              "name": "3. Super-admin restores user-manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const restored = pm.response?.code === 204;",
+                      "const emptyBody = restored && pm.response.text() === \"\";",
+                      "pm.test(\"Restore returned HTTP 204\", () => pm.expect(restored).to.equal(true));",
+                      "pm.test(\"No response body\", () => pm.expect(emptyBody).to.equal(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{managerId}}/roles/{{managerRoleId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{managerId}}",
+                    "roles",
+                    "{{managerRoleId}}"
+                  ]
+                },
+                "description": "Restores the original role on the test manager account before T16."
+              }
+            }
+          ]
+        },
+        {
+          "name": "T16 — Manager cannot delete the user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test(\"Error FORBIDDEN\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"FORBIDDEN\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{_rbacTargetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{_rbacTargetId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T17 — Delete the user and verify that reading and signing in fail",
+          "item": [
+            {
+              "name": "1. Super-admin soft-deletes the user",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 204\", function () {",
+                      "  pm.response.to.have.status(204);",
+                      "});",
+                      "",
+                      "pm.test(\"No response body\", function () {",
+                      "  pm.expect(pm.response.text()).to.equal(\"\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{_rbacTargetId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{_rbacTargetId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. Deleted user no longer has a readable record",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 404\", function () {",
+                      "  pm.response.to.have.status(404);",
+                      "});",
+                      "",
+                      "pm.test(\"Error USER_NOT_FOUND\", function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body).to.have.property(\"error\");",
+                      "  pm.expect(body.error.code).to.equal(\"USER_NOT_FOUND\");",
+                      "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{_rbacTargetId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{_rbacTargetId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "3. Deleted user cannot sign in",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"_rbacLoginBody\", JSON.stringify({ grantType: \"password\", email: pm.variables.get(\"_rbacTargetEmail\"), password: pm.variables.get(\"_rbacFixturePassword\") }));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 401\", function () {",
+                      "  pm.response.to.have.status(401);",
+                      "});",
+                      "",
+                      "pm.test(\"Error INVALID_CREDENTIALS\", function () {",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body).to.have.property(\"error\");",
+                      "  pm.expect(body.error.code).to.equal(\"INVALID_CREDENTIALS\");",
+                      "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{_rbacLoginBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/tokens",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "tokens"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "T18 — Invalid ObjectId abc returns user not found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test(\"Error USER_NOT_FOUND\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"USER_NOT_FOUND\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "abc"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T19 — Super-admin cannot create a duplicate role code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Error ROLE_CODE_EXISTS\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"ROLE_CODE_EXISTS\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"tester\",\n  \"name\": \"Ex3 Duplicate Role\",\n  \"permissions\": [\n    \"users:read\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "roles"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T20 — Member system role permissions are protected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Error SYSTEM_ROLE_PROTECTED\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"SYSTEM_ROLE_PROTECTED\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": [\n    \"users:read\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/roles/{{memberRoleId}}/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "roles",
+                "{{memberRoleId}}",
+                "permissions"
+              ]
+            },
+            "description": "An attempt to change the seeded member role must return SYSTEM_ROLE_PROTECTED. Use a disposable local test database."
+          }
+        },
+        {
+          "name": "T21 — An assigned custom role cannot be deleted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Error ROLE_IN_USE\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"ROLE_IN_USE\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/roles/{{customRoleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "roles",
+                "{{customRoleId}}"
+              ]
+            },
+            "description": "customRoleId must identify a non-system role assigned to a user who has not been deleted."
+          }
+        },
+        {
+          "name": "T22 — Custom role rejects unknown users:fly permission",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Error PERMISSION_NOT_FOUND\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"PERMISSION_NOT_FOUND\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(body.error.details).to.be.an(\"array\");",
+                  "  const unknown = body.error.details.find(function (entry) { return entry.field === \"permissions\" && entry.issue === \"NOT_FOUND\"; });",
+                  "  pm.expect(unknown, \"Expected detail for the unknown permission\").to.be.an(\"object\");",
+                  "  pm.expect(unknown.message).to.be.a(\"string\").and.include(\"users:fly\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": [\n    \"users:read\",\n    \"users:fly\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/roles/{{customRoleId}}/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "roles",
+                "{{customRoleId}}",
+                "permissions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T23 — Member stays forbidden with an untrusted role header",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test(\"Error FORBIDDEN\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"FORBIDDEN\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "X-User-Role",
+                "value": "admin",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "T24 — Malformed JSON is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Error MALFORMED_JSON\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"error\");",
+                  "  pm.expect(body.error.code).to.equal(\"MALFORMED_JSON\");",
+                  "  pm.expect(body.error.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
